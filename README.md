@@ -37,35 +37,41 @@ Every kirana counter has a *galla*, the cash box (Hindi **गल्ला**, Tam
 5. **Restock:** when stock runs low Galla offers to order; the supplier gets a Telegram order with a **Confirm delivery** link, and confirming it adds the stock automatically (short deliveries supported).
 6. **Close the loop:** the customer pays, the shopkeeper is alerted, the live dashboard turns green, and Galla speaks every confirmation in Murf Falcon's Hindi or Tamil voice.
 
-Built for the *Voice AI for Bharat: Speak Your Language* track (PS11). Payments use a sandbox page plus a `upi://` deep link; no real money moves.
+Built for **Scaler × Flow: Build for Bharat** (*Livelihoods & Small Business*). Works out of the box with **zero API keys** using a built-in Hinglish/Tanglish NLU engine + Browser voice, and upgrades seamlessly to Agora Conversational AI + OpenAI + Murf Falcon + Telegram when keys are provided. Payments use a sandbox page plus a `upi://` deep link; no real money moves.
 
 ## Stack
 
 | Layer | Tech |
 |---|---|
-| Backend | Python 3.11, FastAPI, httpx, SQLite (stdlib), OpenAI SDK, agora-token-builder |
+| Backend | Python 3.11, FastAPI, httpx, SQLite (stdlib), built-in zero-key NLU fallback (`backend/local_nlu.py`), OpenAI SDK, agora-token-builder |
 | Frontend | React 19 + Vite, Tailwind CSS v4, Motion (Framer Motion), lucide-react, agora-rtc-sdk-ng |
-| Voice | Agora ConvoAI (ASR: ARES or Sarvam → our `/llm` tool loop → Murf Falcon TTS) |
-| Notifications | Telegram Bot API |
+| Voice | Browser Web Speech API + zero-key local NLU (default with no keys), or Agora ConvoAI (ASR: ARES/Sarvam → `/llm` tool loop → Murf Falcon TTS) |
+| Notifications | Telegram Bot API (dry-run mode when unconfigured) |
 
-## Run it
+## Quick start with Docker Compose (zero API keys required)
+
+```bash
+docker compose up --build
+```
+
+Then open **http://localhost:8000**:
+- `/` → Landing screen
+- `/app` → Shopkeeper voice & text app (works immediately with zero keys via the local Hinglish/Tanglish NLU fallback, sample chips, or Chrome Browser voice)
+- `/dashboard` → Live khata dashboard (click any customer row to inspect their itemized Khata Statement drawer, copy statement, or send reminders)
+- `/pay/<id>` → Customer UPI sandbox pay page
+- `/supply/<id>` → Supplier delivery confirmation page
+
+## Local dev (optional)
 
 ```bash
 # 1. backend deps (once)
 uv venv --python 3.11 .venv && uv pip install -r requirements.txt --python .venv/bin/python
 # 2. frontend build (once, and after UI changes)
 cd web && npm install && npm run build && cd ..
-# 3. tunnel (Agora cloud must reach /llm; phones need HTTPS for the mic)
-brew install ngrok && ngrok http 8000          # copy the https URL into PUBLIC_URL in .env
-# 4. fill .env (copy of .env.example), then start
+# 3. optional: copy .env.example to .env and add Agora/OpenAI/Murf/Telegram keys
+# 4. start (runs with zero keys too!)
 .venv/bin/uvicorn backend.main:app --port 8000
 ```
-
-Open on the ngrok URL:
-- `/app` → shopkeeper phone (tap mic)
-- `/dashboard` → projector
-- `/pay/<id>` → customer pay page (link arrives on Telegram)
-- `/supply/<id>` → supplier delivery confirmation (link arrives on Telegram)
 
 **UI dev mode:** `cd web && npm run dev` → http://localhost:5173 (hot reload, proxies API to :8000).
 
@@ -99,6 +105,7 @@ Missing keys never crash the app: Telegram runs in dry-run (logged in the activi
 | Want to change… | File |
 |---|---|
 | Agent personality, reply language/script, tool descriptions | `backend/prompts.py` |
+| Zero-key offline NLU fallback | `backend/local_nlu.py` |
 | Add/modify a tool (business action) | `backend/tools.py` (+ schema in `prompts.py`) |
 | Products, customers, aliases (seed data) | `backend/db.py` → `SEED_*` (then **reset demo**) |
 | Regional-name matching / RAG retrieval | `backend/catalog.py` |
@@ -120,6 +127,7 @@ Missing keys never crash the app: Telegram runs in dry-run (logged in the activi
 | POST | `/api/chat` `{message, lang}` | Same tool loop, JSON (text / browser-voice mode) |
 | POST | `/api/tts` `{text, lang}` | Murf Falcon MP3 (browser-voice mode) |
 | GET | `/api/state` | Ledger, stock, activity, conversation, numbers |
+| GET/POST | `/api/customers/{id}/history` · `/api/customers/{id}/remind` | Itemized customer khata statement / trigger reminder |
 | GET/POST | `/api/pay/{id}` · `/api/pay/{id}/confirm` | Sandbox pay page data / mark paid |
 | GET/POST | `/api/supply/{id}` · `/api/supply/{id}/confirm` `{delivered_qty?}` | Supplier delivery page data / confirm delivery → restock |
 | POST | `/api/reset` | Re-seed demo data |
