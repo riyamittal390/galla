@@ -21,5 +21,7 @@ export const TOOL_LABELS = {
   place_reorder: 'Supplier order sent',
   send_payment_reminder: 'Reminder sent',
   daily_summary: 'Summary prepared',
+  add_customer: 'Customer added',
+  set_product_price: 'Price updated',
 }
 export const toolLabel = (t) => TOOL_LABELS[t] || t
