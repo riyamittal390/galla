@@ -79,8 +79,6 @@ class ChatReq(BaseModel):
 
 @app.post("/api/chat")
 async def chat(req: ChatReq):
-    if not config.LLM_API_KEY:
-        raise HTTPException(400, "Missing OPENAI_API_KEY in .env")
     return await llm_proxy.chat_once(req.session_id, req.message, req.lang)
 
 
@@ -225,6 +223,33 @@ async def supply_confirm(oid: str, req: DeliveryReq):
         await notify.send(config.TG_CHAT_SHOPKEEPER, notify.render(
             "delivered_alert", "en", qty=f"{r['delivered_qty']:g}", unit=r["unit"], product=r["product"], stock=f"{r['stock']:g}"))
     return r
+
+
+@app.get("/api/customers/{cid}/history")
+async def customer_history(cid: int):
+    cust = db.one("SELECT * FROM customers WHERE id=?", (cid,))
+    if not cust:
+        raise HTTPException(404, "Customer not found")
+    entries = db.q("SELECT * FROM ledger WHERE customer_id=? ORDER BY created_at DESC LIMIT 30", (cid,))
+    for e in entries:
+        e["items"] = json.loads(e.pop("items_json") or "[]")
+    reminders = db.q("SELECT * FROM reminders WHERE customer_id=? ORDER BY created_at DESC LIMIT 10", (cid,))
+    return {
+        "customer": {"id": cust["id"], "name": cust["name"], "language": cust["language"], "phone": cust["phone"]},
+        "balance": db.balance(cid),
+        "entries": entries,
+        "reminders": reminders,
+        "shop": config.SHOP_NAME,
+        "public_url": config.PUBLIC_URL,
+    }
+
+
+@app.post("/api/customers/{cid}/remind")
+async def customer_remind(cid: int):
+    cust = db.one("SELECT * FROM customers WHERE id=?", (cid,))
+    if not cust:
+        raise HTTPException(404, "Customer not found")
+    return await tools.send_payment_reminder(cust["name"])
 
 
 @app.get("/api/health")

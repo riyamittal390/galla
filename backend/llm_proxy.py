@@ -12,7 +12,7 @@ from typing import AsyncIterator
 
 from openai import AsyncOpenAI
 
-from . import catalog, config, db, prompts, tools
+from . import catalog, config, db, local_nlu, prompts, tools
 
 log = logging.getLogger("galla.llm")
 MAX_TOOL_ROUNDS = 5
@@ -127,6 +127,8 @@ _sessions: dict[str, list[dict]] = {}
 
 
 async def chat_once(session_id: str, message: str, lang: str) -> dict:
+    if not config.LLM_API_KEY:
+        return await local_nlu.chat_once(session_id, message, lang)
     hist = _sessions.setdefault(session_id, [])
     hist.append({"role": "user", "content": message})
     actions: list = []
@@ -138,3 +140,4 @@ async def chat_once(session_id: str, message: str, lang: str) -> dict:
 
 def reset_sessions() -> None:
     _sessions.clear()
+    local_nlu.reset_sessions()

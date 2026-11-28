@@ -76,6 +76,7 @@ SEED_PRODUCTS = [
 def conn() -> sqlite3.Connection:
     global _conn
     if _conn is None:
+        config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
         _conn = sqlite3.connect(config.DB_PATH, check_same_thread=False, isolation_level=None)
         _conn.row_factory = sqlite3.Row
         _conn.execute("PRAGMA journal_mode=WAL")

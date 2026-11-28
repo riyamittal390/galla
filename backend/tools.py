@@ -322,6 +322,42 @@ async def daily_summary() -> dict:
     return {"ok": True, **nums, "low_stock": low, "top_dues": [t for t in top if t["due"] > 0][:3]}
 
 
+async def add_customer(customer_name: str, language: str = "hi", phone: str = "") -> dict:
+    """Register a new credit customer by voice or UI."""
+    clean = " ".join((customer_name or "").strip().split())
+    if len(clean) < 2:
+        return {"ok": False, "error": "customer name is too short", "hint": "Ask for the customer's name."}
+    display = clean.title() if clean.islower() else clean
+    existing, _ = catalog.resolve_customer(display)
+    if existing and catalog.norm(existing["name"]) == catalog.norm(display):
+        return {"ok": False, "error": f"customer '{existing['name']}' already exists", "customer": existing["name"],
+                "hint": "Tell the shopkeeper this customer is already in the khata."}
+    lang_norm = (language or "hi").strip().lower()
+    lang = "ta" if lang_norm in ("ta", "tamil", "தமிழ்") else "hi"
+    alias = catalog.norm(display)
+    db.ex("INSERT INTO customers(name, aliases, language, phone) VALUES (?,?,?,?)",
+          (display, alias, lang, (phone or "").strip() or None))
+    db.log_activity(f"New customer added: {display} ({'Tamil' if lang == 'ta' else 'Hindi'})", "system",
+                    {"customer": display, "language": lang})
+    return {"ok": True, "customer": display, "language": lang}
+
+
+async def set_product_price(product_name: str, new_price: float) -> dict:
+    """Update the unit selling price of an existing catalog product."""
+    prod, sugg = catalog.resolve_product(product_name)
+    if not prod:
+        return _not_found("product", product_name, sugg)
+    price = _number(new_price)
+    if price is None or price <= 0:
+        return {"ok": False, "error": f"price '{new_price}' must be more than zero", "hint": "Ask what the new price is."}
+    price = round(price, 2)
+    old_price = prod["price"]
+    db.ex("UPDATE products SET price=? WHERE id=?", (price, prod["id"]))
+    db.log_activity(f"Price updated: {prod['name']} {_inr(old_price)} → {_inr(price)}/{prod['unit']}", "stock",
+                    {"product": prod["name"], "old_price": old_price, "new_price": price})
+    return {"ok": True, "product": prod["name"], "unit": prod["unit"], "old_price": old_price, "new_price": price}
+
+
 REGISTRY = {
     "add_credit": add_credit,
     "record_payment": record_payment,
@@ -331,6 +367,8 @@ REGISTRY = {
     "place_reorder": place_reorder,
     "send_payment_reminder": send_payment_reminder,
     "daily_summary": daily_summary,
+    "add_customer": add_customer,
+    "set_product_price": set_product_price,
 }
 
 
