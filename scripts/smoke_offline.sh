@@ -7,18 +7,28 @@ TMP=$(mktemp -d)
 cleanup() { kill $(jobs -p) 2>/dev/null || true; rm -rf "$TMP"; }
 trap cleanup EXIT
 
+if [ -x .venv/bin/python ]; then
+  PY=.venv/bin/python
+  UVICORN=.venv/bin/uvicorn
+else
+  PY=python3
+  UVICORN="python3 -m uvicorn"
+fi
+
 echo "== tool edge cases =="
-.venv/bin/python scripts/test_tools.py 2>&1 | grep -v "dry-run"
+$PY scripts/test_tools.py 2>&1 | grep -v "dry-run"
+echo "== zero-key local NLU & customer history =="
+$PY scripts/test_local_nlu.py 2>&1 | grep -v "dry-run"
 echo "== end-to-end =="
 
-.venv/bin/uvicorn --app-dir scripts fake_openai:app --port 8199 --log-level warning &
+$UVICORN --app-dir scripts fake_openai:app --port 8199 --log-level warning &
 DB_PATH="$TMP/smoke.db" OPENAI_API_KEY=fake LLM_BASE_URL=http://127.0.0.1:8199/v1 LLM_PROXY_SECRET=smoke \
 TELEGRAM_BOT_TOKEN= PUBLIC_URL=http://localhost:8198 FOLLOWUP_DELAY_SECONDS=2 MAX_FOLLOWUPS=1 \
-  .venv/bin/uvicorn backend.main:app --port 8198 --log-level warning > "$TMP/backend.log" 2>&1 &
+  $UVICORN backend.main:app --port 8198 --log-level warning > "$TMP/backend.log" 2>&1 &
 
-for _ in $(seq 1 40); do curl -sf localhost:8198/api/health >/dev/null && break; sleep 0.25; done
+for _ in $(seq 1 40); do python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8198/api/health').read()" >/dev/null 2>&1 && break; sleep 0.25; done
 
-.venv/bin/python - <<'PY'
+$PY - <<'PY'
 import time, httpx
 B = "http://localhost:8198"
 c = httpx.Client(base_url=B, timeout=20)
