@@ -4,6 +4,7 @@ import { Activity, BellRing, Boxes, Check, Clock, HandCoins, MessageSquareText, 
 import Logo from '../components/Logo'
 import AnimatedNumber from '../components/AnimatedNumber'
 import GroceryBackdrop from '../components/GroceryBackdrop'
+import CustomerDrawer from '../components/CustomerDrawer'
 import { kind, toolLabel } from '../components/kinds'
 import { api } from '../lib/api'
 import { inr, timeAgo } from '../lib/format'
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const { state, error, fresh } = useLiveState(1000)
   const now = useNow()
   const [celebrate, setCelebrate] = useState(null)
+  const [selectedId, setSelectedId] = useState(null)
   const celebrated = useRef(new Set())
 
   // Payment confirmation overlay — once per activity id (state refreshes every second while `fresh` keeps its ids).
@@ -84,7 +86,7 @@ export default function Dashboard() {
               <span>Customer</span><span className="hidden sm:block">Status</span><span className="text-right">Balance</span>
             </div>
             <div className="divide-y divide-line">
-              {state.customers.map((c) => <LedgerRow key={c.id} c={c} now={now} />)}
+              {state.customers.map((c) => <LedgerRow key={c.id} c={c} now={now} onSelect={() => setSelectedId(c.id)} />)}
             </div>
           </Panel>
 
@@ -152,12 +154,17 @@ export default function Dashboard() {
         </section>
 
         <footer className="mt-4 flex flex-col-reverse items-start gap-2 text-[12px] text-subtle sm:flex-row sm:items-center sm:justify-between">
-          <span>Speech: Agora ConvoAI ({state.integrations.asr_vendor}) · Reasoning: {state.integrations.llm_model} · Voice: Murf Falcon</span>
+          <span>
+            {state.integrations.llm
+              ? `Speech: Agora ConvoAI (${state.integrations.asr_vendor}) · Reasoning: ${state.integrations.llm_model} · Voice: Murf Falcon`
+              : 'Mode: Zero-key offline NLU (API keys not set) · Click any customer for Khata statement'}
+          </span>
           <button onClick={async () => { if (confirm('Reset demo data?')) await api.post('/api/reset') }}
             className="flex items-center gap-1 rounded-md px-2 py-1 hover:bg-surface hover:text-muted"><RotateCcw size={12} /> Reset demo</button>
         </footer>
       </div>
 
+      <AnimatePresence>{selectedId !== null && <CustomerDrawer customerId={selectedId} onClose={() => setSelectedId(null)} />}</AnimatePresence>
       <AnimatePresence>{celebrate && <EventToast key={celebrate.id} {...celebrate} onClose={() => setCelebrate(null)} />}</AnimatePresence>
     </div>
   )
@@ -185,7 +192,7 @@ function Kpi({ icon: Icon, label, value, sub, tone = 'text-ink', prefix = '₹' 
   )
 }
 
-function LedgerRow({ c, now }) {
+function LedgerRow({ c, now, onSelect }) {
   const prev = useRef(c.balance)
   const [flash, setFlash] = useState(null)
   useEffect(() => {
@@ -199,7 +206,8 @@ function LedgerRow({ c, now }) {
 
   return (
     <motion.div layout transition={{ type: 'spring', stiffness: 260, damping: 30 }}
-      className="relative grid grid-cols-[1fr_auto] items-center gap-3 px-4 py-3.5 sm:grid-cols-[1fr_150px_110px] sm:gap-0 sm:px-5">
+      role="button" tabIndex={0} onClick={onSelect} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect() } }}
+      className="relative grid cursor-pointer grid-cols-[1fr_auto] items-center gap-3 px-4 py-3.5 transition-colors hover:bg-canvas/70 sm:grid-cols-[1fr_150px_110px] sm:gap-0 sm:px-5">
       {flash && <motion.div key={flash.k} aria-hidden className={`absolute inset-0 ${flash.up ? 'bg-brand-50' : 'bg-ok-50'}`}
         initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 2.2 }} />}
       <div className="relative flex min-w-0 items-center gap-3">

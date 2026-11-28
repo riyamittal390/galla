@@ -16,13 +16,13 @@ const COPY = {
     idle: 'बोलने के लिए टैप करें', connecting: 'जुड़ रहा है…', listening: 'सुन रहा हूँ…',
     thinking: 'समझ रहा हूँ…', speaking: 'Galla बोल रहा है', hint: 'जैसे: "Ramesh ne do kilo chawal liya"',
     due: 'कुल उधार बाकी', given: 'आज उधार', got: 'आज वसूली', type: 'या यहाँ लिखें…', recent: 'हाल की एंट्री', try: 'ये बोलकर देखें',
-    samples: ['Ramesh ne do kilo chawal aur ek Surf liya, udhaar mein likh do', 'Ramesh ka kitna baaki hai?', 'Ramesh ko reminder bhejo', 'Aaj ka hisaab batao', 'Das packet doodh aaya hai'],
+    samples: ['Ramesh ne do kilo chawal aur ek Surf liya, udhaar mein likh do', 'Ramesh ka kitna baaki hai?', 'Ramesh ko reminder bhejo', 'Aaj ka hisaab batao', 'Das packet doodh aaya hai', 'Naya customer Vikash add karo'],
   },
   ta: {
     idle: 'பேச டேப் பண்ணுங்க', connecting: 'இணைக்கிறது…', listening: 'கேட்கிறேன்…',
     thinking: 'புரிஞ்சுக்கிறேன்…', speaking: 'Galla பேசுகிறது', hint: 'உதா: "Murugan anna rendu kilo arisi vaanginaar"',
     due: 'மொத்த பாக்கி', given: 'இன்று கடன்', got: 'இன்று வசூல்', type: 'அல்லது இங்கே டைப் பண்ணுங்க…', recent: 'சமீபத்திய பதிவுகள்', try: 'இப்படி சொல்லிப் பாருங்க',
-    samples: ['Murugan anna rendu kilo arisi, oru Surf vaanginaar, kanakku la ezhudhu', 'Murugan ku evvalavu baaki?', 'Murugan ku reminder anuppu', 'Innaiku kanakku sollu', 'Surf anju packet order pannu'],
+    samples: ['Murugan anna rendu kilo arisi, oru Surf vaanginaar, kanakku la ezhudhu', 'Murugan ku evvalavu baaki?', 'Murugan ku reminder anuppu', 'Innaiku kanakku sollu', 'Surf anju packet order pannu', 'Pudhu customer Meena Tamil add pannu'],
   },
 }
 
@@ -58,9 +58,18 @@ export default function ShopApp() {
       setPhase('idle'); setLevels({ me: 0, agent: 0 }); setInterim('')
       return
     }
+    const useAgora = engine === 'agora' && integ?.agora && integ?.murf && integ?.llm
+    if (engine === 'agora' && integ && !useAgora) {
+      if (!browserVoiceSupported) {
+        setToast('Agora / OpenAI / Murf keys not set. Type or tap a sample phrase below, or open in Chrome for Browser voice.')
+        return
+      }
+      setEngine('browser')
+      setToast('Cloud voice keys not set — switched to Browser voice (zero-key mode).')
+    }
     setPhase('connecting')
     try {
-      if (engine === 'agora') {
+      if (useAgora) {
         const { startAgoraSession } = await import('../lib/agoraVoice') // lazy: keeps dashboard/pay pages light
         session.current = await startAgoraSession(lang, { onLevels: setLevels })
         setPhase('live')
@@ -110,7 +119,11 @@ export default function ShopApp() {
 
         {missing.length > 0 && (
           <div role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-warn/30 bg-warn-50 px-3 py-2 text-[13px] text-warn">
-            <Info size={16} className="mt-0.5 shrink-0" /> <span>Setup pending in .env: <b>{missing.join(', ')}</b></span>
+            <Info size={16} className="mt-0.5 shrink-0" />
+            <span>
+              Key not set: <b>{missing.join(', ')}</b>.{' '}
+              {!integ?.llm ? 'Running zero-key offline demo mode (local NLU + Browser voice).' : 'Optional integration in dry-run/fallback mode.'}
+            </span>
           </div>
         )}
 
