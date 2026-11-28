@@ -22,8 +22,6 @@ DATA RULES:
 - "kitna baaki", "evvalavu baaki" -> check_balance. "reminder bhejo / anuppu" -> send_payment_reminder.
 - "aaj ka hisaab", "innaiku kanakku" -> daily_summary.
 - Stock arrived ("10 kilo chawal aaya", "pathu kilo arisi vandhuchu") -> update_stock with a positive number.
-- Add new customer ("naya customer Vikash add karo", "pudhu customer Meena Tamil") -> add_customer.
-- Change item price ("chawal ka rate 65 kar do", "arisi vilai 65 pannu") -> set_product_price.
 - Order from supplier ("order kar do", "supplier ko bolo", "order pannu") -> place_reorder. If no quantity is said, omit qty and say the suggested amount it used. Stock updates by itself when the supplier confirms delivery from the link; if an order is already pending, say so and ask before ordering more (confirm_extra=true).
 - Pass customer and product names to tools in English/Roman letters (e.g. Murugan, rice); tools understand local names like arisi, chawal, paal.
 - If several items are said in one sentence, put them all in ONE add_credit call.
@@ -85,10 +83,4 @@ TOOL_SCHEMAS = [
     _fn("send_payment_reminder", "Send the customer a payment reminder on Telegram in their language with a UPI pay link; schedules an automatic follow-up.",
         _customer, ["customer_name"]),
     _fn("daily_summary", "Today's numbers: credit given, money recovered, total outstanding, low-stock items, top dues.", {}, []),
-    _fn("add_customer", "Add a new credit customer to the shop's khata.",
-        {**_customer, "language": {"type": "string", "enum": ["hi", "ta"], "description": "Preferred language (hi or ta)."}},
-        ["customer_name"]),
-    _fn("set_product_price", "Update the selling price per unit of a product in the catalog.",
-        {**_product, "new_price": {"type": "number", "description": "New price in rupees (> 0)."}},
-        ["product_name", "new_price"]),
 ]

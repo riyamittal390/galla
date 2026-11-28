@@ -19,10 +19,6 @@ def _chunk(delta: dict, finish=None) -> str:
 def _pick_tool(text: str) -> tuple[str, dict]:
     t = text.lower()
     who = "Ramesh" if "ramesh" in t else "Murugan"
-    if "naya customer" in t or "pudhu customer" in t or "add customer" in t:
-        return "add_customer", {"customer_name": "Vikash", "language": "hi"}
-    if "rate" in t or "price" in t:
-        return "set_product_price", {"product_name": "rice", "new_price": 65}
     if "reminder" in t or "anuppu" in t or "bhejo" in t:
         return "send_payment_reminder", {"customer_name": who}
     if "order" in t:
