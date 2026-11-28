@@ -1,0 +1,47 @@
+# One-command local startup with zero required secrets.
+# Run: docker compose up --build
+services:
+  galla:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      PORT: "8000"
+      PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8000}"
+      DB_PATH: "${DB_PATH:-/data/galla.db}"
+      SHOP_NAME: "${SHOP_NAME:-Lakshmi Kirana Store}"
+      SHOP_UPI_ID: "${SHOP_UPI_ID:-lakshmikirana@upi}"
+      REPLY_SCRIPT: "${REPLY_SCRIPT:-native}"
+      FOLLOWUP_DELAY_SECONDS: "${FOLLOWUP_DELAY_SECONDS:-60}"
+      MAX_FOLLOWUPS: "${MAX_FOLLOWUPS:-1}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.openai.com/v1}"
+      LLM_MODEL: "${LLM_MODEL:-gpt-4.1-mini}"
+      AGORA_APP_ID: "${AGORA_APP_ID:-}"
+      AGORA_APP_CERT: "${AGORA_APP_CERT:-}"
+      AGORA_CUSTOMER_ID: "${AGORA_CUSTOMER_ID:-}"
+      AGORA_CUSTOMER_SECRET: "${AGORA_CUSTOMER_SECRET:-}"
+      ASR_VENDOR: "${ASR_VENDOR:-ares}"
+      SARVAM_API_KEY: "${SARVAM_API_KEY:-}"
+      MURF_API_KEY: "${MURF_API_KEY:-}"
+      MURF_VOICE_HI: "${MURF_VOICE_HI:-hi-IN-karan}"
+      MURF_VOICE_TA: "${MURF_VOICE_TA:-ta-IN-iniya}"
+      MURF_MODEL: "${MURF_MODEL:-FALCON}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TG_CHAT_SHOPKEEPER: "${TG_CHAT_SHOPKEEPER:-}"
+      TG_CHAT_CUSTOMER: "${TG_CHAT_CUSTOMER:-}"
+      TG_CHAT_SUPPLIER: "${TG_CHAT_SUPPLIER:-}"
+    volumes:
+      - galla_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health').read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  galla_data:
