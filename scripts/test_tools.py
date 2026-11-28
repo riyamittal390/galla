@@ -103,6 +103,18 @@ async def main() -> None:
     r = await tools.update_stock("eggs", 6)
     check(r["ok"] and stock("Eggs") == 36, "manual stock arrival still works (update_stock +6)")
 
+    # --- new customer & product price tools ---
+    r = await tools.add_customer("Vikash", "hi")
+    check(r["ok"] and r["customer"] == "Vikash", "add_customer registers new Hindi customer")
+    r = await tools.add_customer("vikash", "ta")
+    check(not r["ok"], "duplicate customer -> refused")
+    r = await tools.add_customer("A", "hi")
+    check(not r["ok"], "1-char customer name -> refused")
+    r = await tools.set_product_price("chawal", 65)
+    check(r["ok"] and r["old_price"] == 60 and r["new_price"] == 65, "set_product_price updates Rice to 65")
+    r = await tools.set_product_price("chawal", 0)
+    check(not r["ok"], "zero product price -> refused")
+
     print(f"\n{sum(results)}/{len(results)} tool edge cases passed")
     raise SystemExit(0 if all(results) else 1)
 
